@@ -1,0 +1,84 @@
+# Локальные данные (НИКОГДА не коммитим)
+.env
+# uv.exe, который webui.bat скачивает в папку программы
+.uv/
+.env.*
+!.env.example
+cookies.json
+cookies*.json
+cookies.json.tmp
+
+# БД с локальным состоянием, модели нейросетей и кеш кропов
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+.models/
+.cache/
+upload_unlim_config.json
+people_sorter_config.json
+
+# Логи, скачанное и временные файлы
+logs/
+downloads/
+*.log
+*.part
+_unlim_tmp_zips/
+*.zip
+*.bak
+*.tmp
+# Копии прежних версий и недоставленные файлы кнопки «Обновить программу»
+update_backup/
+*.yadisk-new
+*.yadisk-restore
+
+# Заметки, планы и конфиги инструментов разработки — не для репозитория
+CLAUDE.md
+AGENTS.md
+.claude/
+.cursor*
+PLAN*.md
+NOTES*
+TODO*
+*.local.md
+support-info.json
+yadisk-logs-*.zip
+/debug_*.py
+/diag_*.py
+/scratch*
+
+# Python кеш
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Виртуальные окружения
+.venv/
+venv/
+env/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+*.lnk
+
+# Сборки
+build/
+dist/
+*.egg-info/
+
+# Посты для Telegram-канала — готовим локально, в репозиторий не кладём
+TELEGRAM_POST*.md
+posts/
