@@ -1,0 +1,166 @@
+"""Настройки программы в .env: ключ, папка скачивания, что и как качать.
+
+Всё живёт в .env, чтобы пережить перезапуск программы. Кто хочет подменить настройки
+в тесте, подменяет config.get_config: модули зовут её через модуль, а не копией.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import stat
+import threading
+
+from dotenv import dotenv_values, load_dotenv, set_key
+from fastapi import HTTPException
+
+from utils import CATEGORY_LABELS, MAX_DISK_FOLDERS, decode_disk_folders, previews_enabled, safe_int
+from webapp import paths
+
+log = logging.getLogger("webui")
+
+# Источники, которые умеет качать «Режим спасения»
+SOURCES = ("disk", "unlim")
+# python-dotenv переписывает .env целиком: два сохранения сразу (переключатели в настройках
+# шлют запросы независимо) затирали бы друг друга
+ENV_LOCK = threading.RLock()
+_env_cache: dict = {"key": None, "saved": {}}
+
+
+def _sync_dotenv() -> dict:
+    """Перечитывает .env с диска только если файл изменился (mtime_ns, size) или сменился путь."""
+    env_file = paths.ENV_FILE
+    try:
+        st = env_file.stat()
+        cache_key = (str(env_file), st.st_mtime_ns, st.st_size)
+    except OSError:
+        cache_key = (str(env_file), None, None)
+    if _env_cache["key"] == cache_key:
+        return _env_cache["saved"]
+    if cache_key[1] is not None:
+        load_dotenv(env_file, override=True)
+        try:
+            saved = dict(dotenv_values(env_file))
+        except Exception:
+            saved = {}
+    else:
+        saved = {}
+    _env_cache["key"] = cache_key
+    _env_cache["saved"] = saved
+    return saved
+
+
+def get_config() -> dict:
+    """Читает настройки из .env и окружения (парсинг .env кэшируется по mtime/size)."""
+    with ENV_LOCK:
+        saved = _sync_dotenv()
+        return {
+            "token": (os.getenv("YA_DISK_TOKEN", "") or "").strip(),
+            "download_dir": (os.getenv("DOWNLOAD_DIR", str(paths.PROJECT / "downloads")) or "").strip(),
+            # Папку выбирали осознанно (есть в .env), а не взяли дефолт
+            "download_dir_set": bool((saved.get("DOWNLOAD_DIR") or "").strip()),
+            "max_workers": safe_int(os.getenv("MAX_WORKERS"), default=4, min_val=1, max_val=16),
+        }
+
+
+def mask_token(token: str) -> str:
+    """Маскирует токен для отображения: y0_xxxx****xxxx"""
+    if not token or len(token) < 8:
+        return ""
+    if len(token) <= 12:
+        return token[:3] + "***"
+    return f"{token[:6]}…{token[-4:]} ({len(token)} симв.)"
+
+
+def env_flag(name: str, default: bool) -> bool:
+    raw = (os.getenv(name, "") or "").strip().lower()
+    if not raw:
+        return default
+    return raw in ("1", "true", "yes", "on")
+
+
+def get_settings() -> dict:
+    """Что и как качать — живёт в .env, чтобы пережить перезапуск программы."""
+    get_config()  # перечитать .env
+    raw_sources = (os.getenv("BACKUP_SOURCES", "") or "disk,unlim").split(",")
+    sources = [s for s in SOURCES if s in {x.strip() for x in raw_sources}] or list(SOURCES)
+    raw_cats = (os.getenv("BACKUP_CATEGORIES", "") or "").strip()
+    categories = [c for c in (x.strip() for x in raw_cats.split(",")) if c in CATEGORY_LABELS] or None
+    return {
+        "sources": sources,
+        "categories": categories,          # None — всё
+        # Папки Диска: None — весь Диск. JSON в .env, см. utils.encode_disk_folders
+        "disk_folders": decode_disk_folders(os.getenv("BACKUP_DISK_FOLDERS")),
+        "max_disk_folders": MAX_DISK_FOLDERS,
+        "gentle": env_flag("GENTLE_MODE", False),
+        "previews": previews_enabled(),
+        # Закрыли программу посреди скачивания — при следующем запуске продолжить самой
+        "resume": env_flag("BACKUP_RESUME_ON_START", True),
+        "category_labels": dict(CATEGORY_LABELS),
+    }
+
+
+# Скачивание шло, когда программу закрыли: стоит с запуска до «Остановить» или «Готово»
+RESUME_PENDING = "BACKUP_RESUME_PENDING"
+
+
+def resume_pending() -> bool:
+    get_config()
+    return env_flag(RESUME_PENDING, False)
+
+
+def set_resume_pending(on: bool) -> None:
+    """Запоминает в .env, продолжать ли скачивание после перезапуска. Ошибка записи не мешает
+    скачиванию: продолжить само не получится, только и всего."""
+    if resume_pending() == on:
+        return
+    try:
+        env_set_verified(RESUME_PENDING, "1" if on else "")
+    except (HTTPException, OSError) as e:
+        log.warning("не удалось сохранить флаг автопродолжения: %s", e)
+
+
+def owner_only(path) -> None:
+    """Файл с ключом или данными входа — только владельцу: другие пользователи компьютера
+    (Linux, macOS) их не прочтут. На Windows права наследуются от папки пользователя."""
+    try:
+        if stat.S_IMODE(os.stat(path).st_mode) & 0o077:
+            os.chmod(path, 0o600)
+    except OSError:
+        pass
+
+
+def ensure_env_file() -> None:
+    with ENV_LOCK:
+        if not paths.ENV_FILE.exists():
+            os.close(os.open(paths.ENV_FILE, os.O_CREAT | os.O_WRONLY, 0o600))
+        owner_only(paths.ENV_FILE)
+
+
+def env_set(key: str, value: str, quote_mode: str = "always") -> None:
+    """Пишет ключ в .env и сразу перечитывает .env в окружение программы."""
+    with ENV_LOCK:
+        ensure_env_file()
+        set_key(str(paths.ENV_FILE), key, value, quote_mode=quote_mode)
+        load_dotenv(paths.ENV_FILE, override=True)
+        _env_cache["key"] = None
+
+
+def env_set_verified(key: str, value: str) -> None:
+    """Пишет ключ в .env и перечитывает: то, что прочтёт программа, обязано совпасть.
+
+    python-dotenv сам экранирует \\ и ' в одинарных кавычках (с версии 1.2.3), но
+    подставляет ${…} — значение с таким куском после перечитывания изменилось бы.
+    """
+    with ENV_LOCK:
+        ensure_env_file()
+        set_key(str(paths.ENV_FILE), key, value, quote_mode="always")
+        try:
+            saved = dotenv_values(paths.ENV_FILE).get(key)
+        except Exception:  # noqa: BLE001 — нечитаемый .env тоже повод отказать
+            saved = None
+        if (saved or "") != value:
+            raise HTTPException(500, "Не получилось сохранить настройку: файл .env прочитался иначе. "
+                                     "Скачайте отчёт для поддержки во вкладке «Помощь»")
+        os.environ[key] = value
+        _env_cache["key"] = None
