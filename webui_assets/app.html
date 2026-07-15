@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="app-version" content="__APP_VERSION__">
+<title>Бэкап Яндекс.Диска</title>
+<script>
+  // Тема — до отрисовки, чтобы не мигало: сохранённый выбор или тема системы
+  (function () {
+    var theme = null;
+    try { theme = localStorage.getItem('yadisk-theme'); } catch (e) { /* приватный режим */ }
+    if (theme !== 'light' && theme !== 'dark') {
+      theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', theme);
+  })();
+</script>
+<link rel="stylesheet" href="/static/app.css?v=__APP_VERSION__">
+<script defer src="/static/js/core.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/festive.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/components.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/flag.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/home.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/setup.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/settings.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/links.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/details.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/sort.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/upload.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/people.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/help.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/screens/support.js?v=__APP_VERSION__"></script>
+<script defer src="/static/js/main.js?v=__APP_VERSION__"></script>
+</head>
+<body>
+<canvas class="festive-canvas" id="festive-canvas" aria-hidden="true"></canvas>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#/home" aria-label="На главную">
+      <span class="brand-logo" data-icon="cloud-down"></span>
+      <span class="brand-text">
+        <span class="brand-name">Бэкап Яндекс.Диска</span>
+        <span class="brand-sub" id="brand-version">версия __APP_VERSION__</span>
+      </span>
+    </a>
+
+    <nav class="nav" id="tabs" aria-label="Разделы">
+      <a href="#/home" data-route="home"><span class="ico" data-icon="home"></span><span>Главная</span></a>
+      <a href="#/upload" data-route="upload"><span class="ico" data-icon="upload"></span><span>Загрузить в Безлимит</span></a>
+      <a href="#/people" data-route="people"><span class="ico" data-icon="users"></span><span>По людям</span></a>
+      <a href="#/settings" data-route="settings"><span class="ico" data-icon="sliders"></span><span>Настройки</span></a>
+      <a href="#/links" data-route="links"><span class="ico" data-icon="link"></span><span>По ссылке</span></a>
+      <a href="#/sort" data-route="sort"><span class="ico" data-icon="grid"></span><span>Сортировка</span></a>
+      <a href="#/help" data-route="help"><span class="ico" data-icon="help"></span><span>Помощь</span></a>
+      <a href="#/support" data-route="support"><span class="ico" data-icon="heart"></span><span>Поддержать</span></a>
+    </nav>
+
+    <div class="side-block">
+      <div class="side-title">Подключения</div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="side-foot">
+      <button type="button" class="side-festive" id="side-festive" data-action="festive-wish"></button>
+      <a class="side-thanks hidden" id="side-thanks" href="#/support"><span class="ico" data-icon="heart"></span><span id="side-thanks-text"></span></a>
+      <button type="button" class="theme-toggle" data-action="theme-toggle" id="theme-toggle" aria-label="Сменить тему">Тема</button>
+      <button type="button" class="theme-toggle festive-toggle" data-action="festive-toggle" id="festive-toggle" aria-label="Убрать снег и гирлянду"></button>
+      <div class="side-links">
+        <a href="/guide" target="_blank" rel="noopener">Инструкция</a>
+        <a id="footer-telegram" href="https://t.me/davronsv" target="_blank" rel="noopener">Telegram</a>
+      </div>
+      <span class="tiny" id="footer-text">Бэкап Яндекс.Диска</span>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="garland" id="garland" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="home-festive-bar" id="home-festive-bar"></div>
+    <section id="screen-home" class="screen hidden"></section>
+    <section id="screen-setup" class="screen hidden"></section>
+    <section id="screen-settings" class="screen hidden"></section>
+    <section id="screen-links" class="screen hidden"></section>
+    <section id="screen-details" class="screen hidden"></section>
+    <section id="screen-sort" class="screen hidden"></section>
+    <section id="screen-upload" class="screen hidden"></section>
+    <section id="screen-people" class="screen hidden"></section>
+    <section id="screen-help" class="screen hidden"></section>
+    <section id="screen-support" class="screen hidden"></section>
+    <footer class="main-foot">
+      <a href="/guide" target="_blank" rel="noopener">Инструкция</a>
+      <a href="https://t.me/davronsv" target="_blank" rel="noopener">Telegram</a>
+    </footer>
+    <div class="festive-scene" id="festive-scene" aria-hidden="true"></div>
+  </main>
+</div>
+<div id="dialog-root"></div>
+<div id="update-overlay" class="update-overlay hidden" role="status" aria-live="polite">
+  <div class="update-overlay-card">
+    <span class="upd-spin big" aria-hidden="true"></span>
+    <h3 id="update-overlay-title">Перезапускаю программу</h3>
+    <p id="update-overlay-text">Страница обновится сама через несколько секунд.</p>
+  </div>
+</div>
+<div id="toast" class="hidden" role="status" aria-live="polite"></div>
+<noscript>Для работы программы нужен JavaScript.</noscript>
+</body>
+</html>
